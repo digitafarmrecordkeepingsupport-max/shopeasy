@@ -208,26 +208,29 @@ export const AdminProductService = {
   /**
    * Upload image to Cloudinary via backend API
    */
-  async uploadProductImage(file: File): Promise<string | null> {
+  async uploadProductImage(
+    file: File,
+    folder = 'shopeasy/products'
+  ): Promise<{ url?: string; error?: string }> {
     try {
       const formData = new FormData();
       formData.append('file', file);
-      formData.append('folder', 'shopeasy/products');
+      formData.append('folder', folder);
 
       const res = await fetch('/api/upload', {
         method: 'POST',
         body: formData,
       });
 
-      if (res.ok) {
-        const data = await res.json();
-        if (data.url) {
-          return data.url;
-        }
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data.url) {
+        return { url: data.url };
       }
-    } catch (e) {
+
+      return { error: data.error || data.hint || 'Failed to upload image' };
+    } catch (e: any) {
       console.error('Cloudinary upload error:', e);
+      return { error: e.message || 'Network error while uploading image' };
     }
-    return null;
   },
 };

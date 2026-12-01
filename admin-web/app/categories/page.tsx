@@ -39,6 +39,8 @@ export default function CategoriesPage() {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingCategory, setEditingCategory] = useState<Category | null>(null);
   const [viewingCategory, setViewingCategory] = useState<Category | null>(null);
+  const [uploadingImage, setUploadingImage] = useState(false);
+  const [uploadError, setUploadError] = useState<string | null>(null);
   const [formData, setFormData] = useState({
     name: '',
     slug: '',
@@ -112,11 +114,35 @@ export default function CategoriesPage() {
         name: '',
         slug: '',
         description: '',
-        image_url: 'https://images.unsplash.com/photo-1521572267360-ee0c2909d518?q=80&w=400',
+        image_url: '',
         is_active: true,
       });
     }
+    setUploadError(null);
     setIsModalOpen(true);
+  };
+
+  const handleCategoryImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (!file.type.startsWith('image/')) {
+      setUploadError('Please select a valid image file.');
+      return;
+    }
+
+    setUploadError(null);
+    setUploadingImage(true);
+    try {
+      const res = await AdminProductService.uploadProductImage(file, 'shopeasy/categories');
+      if (res.url) {
+        setFormData((prev) => ({ ...prev, image_url: res.url! }));
+      } else {
+        setUploadError(res.error || 'Failed to upload image.');
+      }
+    } finally {
+      setUploadingImage(false);
+      e.target.value = '';
+    }
   };
 
   const handleNameChange = (name: string) => {
@@ -567,14 +593,37 @@ export default function CategoriesPage() {
 
               <div>
                 <label className="block text-xs font-bold text-[#171428] uppercase mb-1">
-                  Image URL
+                  Category Image
                 </label>
+                <div className="flex items-center space-x-3 mb-2">
+                  {formData.image_url && (
+                    <img
+                      src={formData.image_url}
+                      alt="Category preview"
+                      className="w-12 h-12 rounded-xl object-cover border border-[#EAE6F3]"
+                    />
+                  )}
+                  <label className="cursor-pointer inline-flex items-center space-x-2 px-3.5 py-2 rounded-xl bg-[#FAF8FE] border border-[#D8CEF2] hover:border-[#6515D5] text-xs font-bold text-[#6515D5] transition">
+                    <UploadCloud size={15} />
+                    <span>{uploadingImage ? 'Uploading...' : 'Upload Image'}</span>
+                    <input
+                      type="file"
+                      accept="image/*"
+                      onChange={handleCategoryImageUpload}
+                      disabled={uploadingImage}
+                      className="hidden"
+                    />
+                  </label>
+                </div>
+                {uploadError && (
+                  <p className="text-xs font-semibold text-red-600 mb-1.5">{uploadError}</p>
+                )}
                 <input
-                  type="url"
-                  placeholder="https://..."
+                  type="text"
+                  placeholder="https://... (auto-filled after upload or paste URL)"
                   value={formData.image_url}
                   onChange={(e) => setFormData({ ...formData, image_url: e.target.value })}
-                  className="w-full px-4 py-2.5 rounded-xl border border-[#EAE6F3] text-sm text-[#171428] focus:outline-none focus:border-[#6515D5]"
+                  className="w-full px-4 py-2 rounded-xl border border-[#EAE6F3] text-xs text-[#171428] focus:outline-none focus:border-[#6515D5]"
                 />
               </div>
 

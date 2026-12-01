@@ -29,6 +29,8 @@ export default function ProductsPage() {
   const [selectedCategory, setSelectedCategory] = useState('all');
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingProduct, setEditingProduct] = useState<Product | null>(null);
+  const [uploadingImage, setUploadingImage] = useState(false);
+  const [uploadError, setUploadError] = useState<string | null>(null);
 
   // Form State
   const [formData, setFormData] = useState({
@@ -76,11 +78,13 @@ export default function ProductsPage() {
       is_featured: false,
       is_active: true,
     });
+    setUploadError(null);
     setIsModalOpen(true);
   };
 
   const handleOpenEditModal = (prod: Product) => {
     setEditingProduct(prod);
+    setUploadError(null);
     setFormData({
       name: prod.name,
       description: prod.description,
@@ -96,8 +100,45 @@ export default function ProductsPage() {
     setIsModalOpen(true);
   };
 
+  const processImageFile = async (file: File) => {
+    if (!file.type.startsWith('image/')) {
+      setUploadError('Please select a valid image file (PNG, JPG, WEBP).');
+      return;
+    }
+    if (file.size > 10 * 1024 * 1024) {
+      setUploadError('Image file must be smaller than 10MB.');
+      return;
+    }
+
+    setUploadError(null);
+    setUploadingImage(true);
+    try {
+      const res = await AdminProductService.uploadProductImage(file, 'shopeasy/products');
+      if (res.url) {
+        setFormData((prev) => ({ ...prev, image_url: res.url! }));
+      } else {
+        setUploadError(res.error || 'Failed to upload image. You can also paste an image URL below.');
+      }
+    } finally {
+      setUploadingImage(false);
+    }
+  };
+
+  const handleImageFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      await processImageFile(file);
+    }
+    e.target.value = '';
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!formData.image_url.trim()) {
+      setUploadError('Please upload a product image or provide an image URL.');
+      return;
+    }
+
     const payload = {
       name: formData.name,
       description: formData.description,
@@ -248,7 +289,7 @@ export default function ProductsPage() {
                       <td className="py-4 px-6">
                         <div className="flex items-center space-x-3">
                           <img
-                            src={p.image_urls[0]}
+                            src={p.image_urls[0] || 'https://via.placeholder.com/150?text=ShopEasy'}
                             alt={p.name}
                             className="w-12 h-12 rounded-xl object-cover border border-[#EAE6F3]"
                           />
@@ -424,15 +465,93 @@ export default function ProductsPage() {
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-[#171428] mb-1.5">Product Image URL</label>
-                <input
-                  type="url"
-                  required
-                  value={formData.image_url}
-                  onChange={(e) => setFormData({ ...formData, image_url: e.target.value })}
-                  placeholder="https://images.unsplash.com/..."
-                  className="w-full px-4 py-2.5 bg-[#F7F5FC] border border-[#EAE6F3] rounded-xl text-sm text-[#171428]"
-                />
+                <label className="block text-xs font-bold text-[#171428] mb-1.5">Product Image</label>
+
+                <div
+                  onDragOver={(e) => e.preventDefault()}
+                  onDrop={async (e) => {
+                    e.preventDefault();
+                    const file = e.dataTransfer.files?.[0];
+                    if (file) await processImageFile(file);
+                  }}
+                  className="border-2 border-dashed border-[#D8CEF2] bg-[#FAF8FE] rounded-2xl p-4 transition hover:border-[#6515D5]"
+                >
+                  {formData.image_url ? (
+                    <div className="flex items-center space-x-4">
+                      <img
+                        src={formData.image_url}
+                        alt="Product preview"
+                        className="w-20 h-20 rounded-xl object-cover border border-[#EAE6F3] bg-white shrink-0"
+                      />
+                      <div className="flex-1 min-w-0 space-y-2">
+                        <div className="text-xs font-bold text-[#16A34A] flex items-center space-x-1">
+                          <CheckCircle size={14} />
+                          <span>Image Ready</span>
+                        </div>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <label className="cursor-pointer inline-flex items-center space-x-1.5 px-3 py-1.5 rounded-xl bg-[#6515D5] hover:bg-[#520FB3] text-white text-xs font-bold transition">
+                            <Upload size={13} />
+                            <span>{uploadingImage ? 'Uploading...' : 'Upload Another'}</span>
+                            <input
+                              type="file"
+                              accept="image/*"
+                              onChange={handleImageFileChange}
+                              disabled={uploadingImage}
+                              className="hidden"
+                            />
+                          </label>
+                          <button
+                            type="button"
+                            onClick={() => setFormData({ ...formData, image_url: '' })}
+                            className="px-3 py-1.5 rounded-xl border border-[#EAE6F3] bg-white text-xs font-bold text-[#EF4444] hover:bg-red-50 transition"
+                          >
+                            Remove
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  ) : (
+                    <label className="cursor-pointer flex flex-col items-center justify-center py-4 text-center">
+                      <div className="w-11 h-11 rounded-2xl bg-purple-100 text-[#6515D5] flex items-center justify-center mb-2">
+                        <Upload size={20} className={uploadingImage ? 'animate-bounce' : ''} />
+                      </div>
+                      <span className="text-xs font-bold text-[#171428]">
+                        {uploadingImage ? 'Uploading image to Cloudinary...' : 'Click to upload product image or drag & drop'}
+                      </span>
+                      <span className="text-[11px] text-[#77738A] mt-0.5">
+                        PNG, JPG, WEBP up to 10MB — auto-generates Product Image URL
+                      </span>
+                      <input
+                        type="file"
+                        accept="image/*"
+                        onChange={handleImageFileChange}
+                        disabled={uploadingImage}
+                        className="hidden"
+                      />
+                    </label>
+                  )}
+                </div>
+
+                {uploadError && (
+                  <div className="mt-2 p-2.5 rounded-xl bg-red-50 border border-red-200 text-xs font-semibold text-red-600 flex items-center space-x-1.5">
+                    <AlertCircle size={14} />
+                    <span>{uploadError}</span>
+                  </div>
+                )}
+
+                <div className="mt-2.5">
+                  <label className="block text-[11px] font-bold text-[#77738A] mb-1">
+                    Product Image URL (auto-filled after upload, or paste URL)
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={formData.image_url}
+                    onChange={(e) => setFormData({ ...formData, image_url: e.target.value })}
+                    placeholder="https://res.cloudinary.com/... or paste image URL"
+                    className="w-full px-4 py-2 bg-[#F7F5FC] border border-[#EAE6F3] rounded-xl text-xs text-[#171428]"
+                  />
+                </div>
               </div>
 
               <div className="flex items-center space-x-6 pt-2">
@@ -467,9 +586,10 @@ export default function ProductsPage() {
                 </button>
                 <button
                   type="submit"
-                  className="px-6 py-2.5 rounded-xl bg-[#6515D5] text-white text-sm font-bold hover:bg-[#520FB3] shadow-md shadow-purple-600/20"
+                  disabled={uploadingImage}
+                  className="px-6 py-2.5 rounded-xl bg-[#6515D5] text-white text-sm font-bold hover:bg-[#520FB3] shadow-md shadow-purple-600/20 disabled:opacity-50"
                 >
-                  {editingProduct ? 'Save Changes' : 'Publish Product'}
+                  {uploadingImage ? 'Uploading Image...' : editingProduct ? 'Save Changes' : 'Publish Product'}
                 </button>
               </div>
             </form>
