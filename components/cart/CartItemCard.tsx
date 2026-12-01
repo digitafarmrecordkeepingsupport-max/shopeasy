@@ -9,6 +9,7 @@ import { useWishlist } from '../../context/WishlistContext';
 
 interface CartItemCardProps {
   item: CartItem;
+  isDeleted?: boolean;
   onIncrease: () => void;
   onDecrease: () => void;
   onRemove: () => void;
@@ -16,6 +17,7 @@ interface CartItemCardProps {
 
 export const CartItemCard: React.FC<CartItemCardProps> = ({
   item,
+  isDeleted = false,
   onIncrease,
   onDecrease,
   onRemove,
@@ -25,12 +27,12 @@ export const CartItemCard: React.FC<CartItemCardProps> = ({
   const isWishlisted = isInWishlist(product.id);
 
   return (
-    <View style={[styles.card, Shadows.card]}>
+    <View style={[styles.card, Shadows.card, isDeleted && { borderColor: '#FECACA', backgroundColor: '#FEF2F2' }]}>
       {/* Product Image */}
       <View style={styles.thumbnailWrapper}>
         <Image
           source={{ uri: product.image_urls[0] }}
-          style={styles.thumbnail}
+          style={[styles.thumbnail, isDeleted && { opacity: 0.5 }]}
           resizeMode="cover"
         />
       </View>
@@ -41,38 +43,48 @@ export const CartItemCard: React.FC<CartItemCardProps> = ({
           {product.name}
         </Text>
 
-        {/* Price Row: Current Price + Strikethrough Original Price */}
-        <View style={styles.priceRow}>
-          <Text style={styles.currentPrice}>{formatNaira(product.price)}</Text>
-          {product.original_price && product.original_price > product.price && (
-            <Text style={styles.originalPrice}>
-              {formatNaira(product.original_price)}
+        {isDeleted ? (
+          <View style={{ backgroundColor: '#FEE2E2', paddingHorizontal: 8, paddingVertical: 4, borderRadius: 8, alignSelf: 'flex-start', marginTop: 2 }}>
+            <Text style={{ fontSize: 11, fontWeight: '700', color: '#DC2626' }}>
+              Product has been deleted
             </Text>
-          )}
-        </View>
+          </View>
+        ) : (
+          <>
+            {/* Price Row: Current Price + Strikethrough Original Price */}
+            <View style={styles.priceRow}>
+              <Text style={styles.currentPrice}>{formatNaira(product.price)}</Text>
+              {product.original_price && product.original_price > product.price && (
+                <Text style={styles.originalPrice}>
+                  {formatNaira(product.original_price)}
+                </Text>
+              )}
+            </View>
 
-        {/* Bottom Stepper */}
-        <View style={styles.stepperContainer}>
-          <TouchableOpacity
-            onPress={onDecrease}
-            style={styles.stepButton}
-            activeOpacity={0.7}
-            hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
-          >
-            <Ionicons name="remove" size={15} color={Colors.textSecondary} />
-          </TouchableOpacity>
+            {/* Bottom Stepper */}
+            <View style={styles.stepperContainer}>
+              <TouchableOpacity
+                onPress={onDecrease}
+                style={styles.stepButton}
+                activeOpacity={0.7}
+                hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+              >
+                <Ionicons name="remove" size={15} color={Colors.textSecondary} />
+              </TouchableOpacity>
 
-          <Text style={styles.quantityText}>{quantity}</Text>
+              <Text style={styles.quantityText}>{quantity}</Text>
 
-          <TouchableOpacity
-            onPress={onIncrease}
-            style={styles.stepButton}
-            activeOpacity={0.7}
-            hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
-          >
-            <Ionicons name="add" size={15} color={Colors.textSecondary} />
-          </TouchableOpacity>
-        </View>
+              <TouchableOpacity
+                onPress={onIncrease}
+                style={styles.stepButton}
+                activeOpacity={0.7}
+                hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+              >
+                <Ionicons name="add" size={15} color={Colors.textSecondary} />
+              </TouchableOpacity>
+            </View>
+          </>
+        )}
       </View>
 
       {/* Right Column: Wishlist Heart on Top, Trash Delete on Bottom */}

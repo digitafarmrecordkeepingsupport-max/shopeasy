@@ -84,6 +84,14 @@ export const AdminMarketingService = {
   },
 
   async deleteCampaign(id: string): Promise<boolean> {
-    return true;
+    try {
+      const res = await fetch(`/api/marketing?id=${encodeURIComponent(id)}`, {
+        method: 'DELETE',
+      });
+      return res.ok;
+    } catch (e) {
+      console.error('Error deleting campaign:', e);
+      return false;
+    }
   },
 };

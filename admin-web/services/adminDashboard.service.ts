@@ -12,7 +12,9 @@ export const AdminDashboardService = {
         fetch('/api/customers').then((r) => r.json()).catch(() => ({ data: [] })),
       ]);
 
-      const products: Product[] = Array.isArray(prodsRes.data) ? prodsRes.data : [];
+      const products: Product[] = (Array.isArray(prodsRes.data) ? prodsRes.data : []).filter(
+        (p: any) => p.isActive !== false && p.is_active !== false
+      );
       const orders: any[] = Array.isArray(ordersRes.data) ? ordersRes.data : [];
       const customers: any[] = Array.isArray(custsRes.data) ? custsRes.data : [];
 

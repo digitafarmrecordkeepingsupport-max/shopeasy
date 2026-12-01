@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import {
   View,
   Text,
@@ -12,7 +12,7 @@ import {
   TextInput,
   ActivityIndicator,
 } from 'react-native';
-import { useRouter, useLocalSearchParams } from 'expo-router';
+import { useRouter, useLocalSearchParams, useFocusEffect } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import Colors from '../../constants/colors';
@@ -24,21 +24,27 @@ import { useWishlist } from '../../context/WishlistContext';
 import { useAuth } from '../../context/AuthContext';
 import { formatNaira, calculateDiscountPercent } from '../../utils/currency';
 import { BorderRadius, Shadows } from '../../constants/spacing';
+import { ProductService } from '../../services/product.service';
 import { ReviewService } from '../../services/review.service';
-import { ProductReview } from '../../types';
+import { Product, ProductReview } from '../../types';
 
 const { width } = Dimensions.get('window');
 
 export default function ProductDetailsScreen() {
   const router = useRouter();
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { getProductById } = useProducts();
+  const { getProductById, refreshProducts } = useProducts();
   const { addToCart, itemCount } = useCart();
   const { isInWishlist, toggleWishlist } = useWishlist();
   const { user } = useAuth();
 
   const productId = Array.isArray(id) ? id[0] : id;
-  const product = productId ? getProductById(productId) : undefined;
+  const cachedProduct = productId ? getProductById(productId) : undefined;
+  const [liveProduct, setLiveProduct] = useState<Product | null | undefined>(cachedProduct);
+  const [isDeleted, setIsDeleted] = useState(false);
+  const [isCheckingStatus, setIsCheckingStatus] = useState(true);
+
+  const product = isDeleted ? undefined : (liveProduct || cachedProduct);
 
   const [selectedImageIndex, setSelectedImageIndex] = useState(0);
   const [quantity, setQuantity] = useState(1);
@@ -61,6 +67,38 @@ export default function ProductDetailsScreen() {
   const [newRating, setNewRating] = useState(5);
   const [newComment, setNewComment] = useState('');
   const [isSubmittingReview, setIsSubmittingReview] = useState(false);
+
+  useFocusEffect(
+    useCallback(() => {
+      let active = true;
+      if (!productId) {
+        setIsDeleted(true);
+        setIsCheckingStatus(false);
+        return;
+      }
+
+      setIsCheckingStatus(true);
+      ProductService.checkProductStatus(productId)
+        .then(({ product: fetched, isDeleted: deleted }) => {
+          if (!active) return;
+          if (deleted || !fetched) {
+            setIsDeleted(true);
+            setLiveProduct(null);
+            refreshProducts();
+          } else {
+            setIsDeleted(false);
+            setLiveProduct(fetched);
+          }
+        })
+        .finally(() => {
+          if (active) setIsCheckingStatus(false);
+        });
+
+      return () => {
+        active = false;
+      };
+    }, [productId, refreshProducts])
+  );
 
   useEffect(() => {
     if (productId) {
@@ -116,16 +154,25 @@ export default function ProductDetailsScreen() {
     }
   };
 
-  if (!product) {
+  if (isDeleted || !product) {
     return (
       <SafeAreaView style={styles.notFoundContainer}>
-        <Ionicons name="alert-circle-outline" size={48} color={Colors.error} />
-        <Text style={styles.notFoundTitle}>Product Not Found</Text>
+        <Ionicons name={isDeleted ? 'trash-outline' : 'alert-circle-outline'} size={52} color={Colors.error} />
+        <Text style={styles.notFoundTitle}>
+          {isDeleted ? 'Product Has Been Deleted' : 'Product Not Found'}
+        </Text>
+        <Text style={{ fontSize: 14, color: Colors.textSecondary, textAlign: 'center', marginTop: 8, paddingHorizontal: 28 }}>
+          {isDeleted
+            ? 'This product has been deleted by the store administrator and is no longer available.'
+            : isCheckingStatus
+            ? 'Checking latest product availability...'
+            : 'This product could not be found in the store catalog.'}
+        </Text>
         <Button
-          title="Back to Catalogue"
-          onPress={() => router.back()}
+          title="Back to Shop"
+          onPress={() => router.replace('/(tabs)')}
           variant="primary"
-          style={{ marginTop: 16 }}
+          style={{ marginTop: 20 }}
         />
       </SafeAreaView>
     );

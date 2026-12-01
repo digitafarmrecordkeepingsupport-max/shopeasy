@@ -1,4 +1,5 @@
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
+import { AppState } from 'react-native';
 import { Product, Category } from '../types';
 import { ProductService } from '../services/product.service';
 
@@ -7,6 +8,7 @@ interface ProductContextType {
   categories: Category[];
   featuredProducts: Product[];
   isLoading: boolean;
+  hasSyncedWithServer: boolean;
   refreshProducts: () => Promise<void>;
   addProduct: (product: Omit<Product, 'id' | 'created_at'>) => Promise<Product>;
   updateProduct: (id: string, updates: Partial<Product>) => Promise<Product>;
@@ -20,30 +22,53 @@ export const ProductProvider: React.FC<{ children: React.ReactNode }> = ({ child
   const [products, setProducts] = useState<Product[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [hasSyncedWithServer, setHasSyncedWithServer] = useState(false);
 
-  useEffect(() => {
-    loadData();
-  }, []);
-
-  const loadData = async () => {
-    setIsLoading(true);
+  const loadData = useCallback(async (silent = false) => {
+    if (!silent) {
+      setIsLoading(true);
+    }
     try {
       const [prods, cats] = await Promise.all([
-        ProductService.getAllProductsForAdmin(),
+        ProductService.getProducts(),
         ProductService.getCategories(),
       ]);
       setProducts(prods);
       setCategories(cats);
+      setHasSyncedWithServer(true);
     } catch (e) {
       console.error('Failed to load products and categories:', e);
     } finally {
-      setIsLoading(false);
+      if (!silent) {
+        setIsLoading(false);
+      }
     }
-  };
+  }, []);
 
-  const refreshProducts = async () => {
-    await loadData();
-  };
+  useEffect(() => {
+    loadData(false);
+
+    // Refresh products & categories automatically when app returns to foreground
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state === 'active') {
+        loadData(true);
+      }
+    });
+
+    // Periodic background sync so admin product deletions reflect quickly
+    const interval = setInterval(() => {
+      loadData(true);
+    }, 15000);
+
+    return () => {
+      sub.remove();
+      clearInterval(interval);
+    };
+  }, [loadData]);
+
+  const refreshProducts = useCallback(async () => {
+    await loadData(false);
+  }, [loadData]);
 
   const addProduct = async (productData: Omit<Product, 'id' | 'created_at'>): Promise<Product> => {
     const created = await ProductService.createProduct(productData);
@@ -75,6 +100,7 @@ export const ProductProvider: React.FC<{ children: React.ReactNode }> = ({ child
         categories,
         featuredProducts,
         isLoading,
+        hasSyncedWithServer,
         refreshProducts,
         addProduct,
         updateProduct,

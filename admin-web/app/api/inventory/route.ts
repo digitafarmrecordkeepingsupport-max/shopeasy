@@ -15,7 +15,7 @@ export async function GET(req: NextRequest) {
 
     await connectToDatabase();
 
-    const products = await Product.find({}).sort({ stockQuantity: 1 }).lean();
+    const products = await Product.find({ isActive: true }).sort({ stockQuantity: 1 }).lean();
     const movements = await InventoryMovement.find({}).sort({ createdAt: -1 }).limit(50).lean();
 
     const totalStock = products.reduce((sum, p) => sum + (p.stockQuantity || 0), 0);

@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useCallback } from 'react';
 import {
   View,
   Text,
@@ -8,20 +8,37 @@ import {
   Image,
   Alert,
 } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useRouter, useFocusEffect } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import Colors from '../../constants/colors';
 import Button from '../../components/common/Button';
 import { useWishlist } from '../../context/WishlistContext';
+import { useProducts } from '../../context/ProductContext';
 import { formatNaira } from '../../utils/currency';
 import { BorderRadius, Shadows } from '../../constants/spacing';
 
 export default function WishlistScreen() {
   const router = useRouter();
   const { items, removeFromWishlist, moveToCart } = useWishlist();
+  const { products, hasSyncedWithServer, refreshProducts } = useProducts();
 
-  const handleMoveToCart = (item: any) => {
+  useFocusEffect(
+    useCallback(() => {
+      refreshProducts();
+    }, [refreshProducts])
+  );
+
+  const activeProductIds = new Set(products.filter((p) => p.is_active).map((p) => p.id));
+
+  const handleMoveToCart = (item: any, isDeleted: boolean) => {
+    if (isDeleted) {
+      Alert.alert(
+        'Product Deleted',
+        'This product has been deleted by the store administrator and can no longer be ordered.'
+      );
+      return;
+    }
     moveToCart(item.product);
     Alert.alert(
       'Moved to Cart',
@@ -78,10 +95,11 @@ export default function WishlistScreen() {
           <View style={styles.listContainer}>
             {items.map((item) => {
               const product = item.product;
+              const isDeleted = hasSyncedWithServer && !activeProductIds.has(product.id);
               return (
                 <TouchableOpacity
                   key={item.id}
-                  style={[styles.itemCard, Shadows.card]}
+                  style={[styles.itemCard, Shadows.card, isDeleted && { borderColor: '#FECACA', borderWidth: 1, backgroundColor: '#FEF2F2' }]}
                   onPress={() => router.push(`/products/${product.id}`)}
                   activeOpacity={0.85}
                 >
@@ -89,7 +107,7 @@ export default function WishlistScreen() {
                     source={{
                       uri: product.image_urls[0] || 'https://via.placeholder.com/150',
                     }}
-                    style={styles.itemImage}
+                    style={[styles.itemImage, isDeleted && { opacity: 0.5 }]}
                   />
 
                   <View style={styles.itemInfo}>
@@ -99,15 +117,23 @@ export default function WishlistScreen() {
                     <Text style={styles.itemName} numberOfLines={2}>
                       {product.name}
                     </Text>
-                    <Text style={styles.itemPrice}>{formatNaira(product.price)}</Text>
+                    {isDeleted ? (
+                      <Text style={{ fontSize: 12, fontWeight: '700', color: '#DC2626', marginVertical: 4 }}>
+                        Product has been deleted
+                      </Text>
+                    ) : (
+                      <Text style={styles.itemPrice}>{formatNaira(product.price)}</Text>
+                    )}
 
                     <View style={styles.actionsRow}>
                       <TouchableOpacity
-                        style={styles.moveToCartBtn}
-                        onPress={() => handleMoveToCart(item)}
+                        style={[styles.moveToCartBtn, isDeleted && { backgroundColor: '#9CA3AF' }]}
+                        onPress={() => handleMoveToCart(item, isDeleted)}
                       >
                         <Ionicons name="cart-outline" size={16} color="#FFFFFF" />
-                        <Text style={styles.moveToCartText}>Move to Cart</Text>
+                        <Text style={styles.moveToCartText}>
+                          {isDeleted ? 'Deleted' : 'Move to Cart'}
+                        </Text>
                       </TouchableOpacity>
 
                       <TouchableOpacity

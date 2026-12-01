@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useCallback } from 'react';
 import {
   View,
   Text,
@@ -7,7 +7,7 @@ import {
   TouchableOpacity,
   Dimensions,
 } from 'react-native';
-import { useRouter, useLocalSearchParams } from 'expo-router';
+import { useRouter, useLocalSearchParams, useFocusEffect } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import Colors from '../../constants/colors';
@@ -21,7 +21,13 @@ const { width } = Dimensions.get('window');
 export default function ProductListingScreen() {
   const router = useRouter();
   const params = useLocalSearchParams<{ category?: string; search?: string }>();
-  const { products, categories } = useProducts();
+  const { products, categories, refreshProducts } = useProducts();
+
+  useFocusEffect(
+    useCallback(() => {
+      refreshProducts();
+    }, [refreshProducts])
+  );
 
   const [searchQuery, setSearchQuery] = useState(typeof params.search === 'string' ? params.search : '');
   const [selectedCategory, setSelectedCategory] = useState<string>(typeof params.category === 'string' ? params.category : 'all');

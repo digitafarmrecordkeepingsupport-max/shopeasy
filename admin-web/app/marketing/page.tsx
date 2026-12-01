@@ -257,7 +257,7 @@ export default function MarketingPage() {
                 <div>
                   <div className="text-xs font-semibold text-[#77738A]">Total Reach</div>
                   <div className="text-2xl font-black text-[#171428] mt-0.5">
-                    {stats?.total_reach.toLocaleString() || '48,750'}
+                    {(stats?.total_reach ?? 0).toLocaleString()}
                   </div>
                 </div>
               </div>
@@ -271,7 +271,7 @@ export default function MarketingPage() {
                 <div>
                   <div className="text-xs font-semibold text-[#77738A]">Total Clicks</div>
                   <div className="text-2xl font-black text-[#171428] mt-0.5">
-                    {stats?.total_clicks.toLocaleString() || '12,380'}
+                    {(stats?.total_clicks ?? 0).toLocaleString()}
                   </div>
                 </div>
               </div>

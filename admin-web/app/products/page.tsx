@@ -72,7 +72,7 @@ export default function ProductsPage() {
       original_price: '',
       stock_quantity: '20',
       sku: `SE-PRD-${Math.floor(100 + Math.random() * 900)}`,
-      image_url: 'https://images.unsplash.com/photo-1549298916-b41d501d3772?q=80&w=800',
+      image_url: '',
       is_featured: false,
       is_active: true,
     });
@@ -128,9 +128,17 @@ export default function ProductsPage() {
   };
 
   const handleDelete = async (id: string) => {
-    if (confirm('Are you sure you want to deactivate this product?')) {
-      await AdminProductService.deleteProduct(id);
-      setProducts(products.filter((p) => p.id !== id));
+    if (
+      confirm(
+        'Are you sure you want to permanently delete this product? Customers in the mobile app will immediately see that it has been deleted.'
+      )
+    ) {
+      const ok = await AdminProductService.deleteProduct(id);
+      if (ok) {
+        setProducts(products.filter((p) => p.id !== id));
+      } else {
+        alert('Failed to delete product.');
+      }
     }
   };
 
@@ -225,7 +233,17 @@ export default function ProductsPage() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[#F5F2FA] text-sm">
-                  {filteredProducts.map((p) => (
+                  {filteredProducts.length === 0 ? (
+                    <tr>
+                      <td colSpan={7} className="py-14 text-center text-[#77738A]">
+                        <div className="font-bold text-[#171428] text-sm mb-1">No Products Available</div>
+                        <div className="text-xs">
+                          Click &quot;Add Product&quot; above to upload products. They will appear live on the customer mobile app.
+                        </div>
+                      </td>
+                    </tr>
+                  ) : (
+                    filteredProducts.map((p) => (
                     <tr key={p.id} className="hover:bg-[#FAF8FE] transition">
                       <td className="py-4 px-6">
                         <div className="flex items-center space-x-3">
@@ -245,7 +263,7 @@ export default function ProductsPage() {
                         </div>
                       </td>
                       <td className="py-4 px-6 text-xs text-[#77738A] font-semibold">{p.sku}</td>
-                      <td className="py-4 px-6 text-xs text-[#171428] font-bold">{p.category_name || 'Electronics'}</td>
+                      <td className="py-4 px-6 text-xs text-[#171428] font-bold">{p.category_name || 'Uncategorized'}</td>
                       <td className="py-4 px-6">
                         <div className="font-black text-[#6515D5]">{formatNaira(p.price)}</div>
                         {p.original_price && p.original_price > p.price && (
@@ -291,7 +309,8 @@ export default function ProductsPage() {
                         </button>
                       </td>
                     </tr>
-                  ))}
+                  ))
+                  )}
                 </tbody>
               </table>
             </div>

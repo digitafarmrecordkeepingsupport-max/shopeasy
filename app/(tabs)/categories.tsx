@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import {
   View,
   Text,
@@ -10,7 +10,7 @@ import {
   Dimensions,
   Alert,
 } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useRouter, useFocusEffect } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -29,17 +29,20 @@ const CARD_WIDTH = (width - GRID_HORIZONTAL_PADDING * 2 - GRID_GAP * 2) / 3;
 
 export default function CategoriesScreen() {
   const router = useRouter();
-  const { categories } = useProducts();
+  const { categories, refreshProducts } = useProducts();
   const { itemCount } = useCart();
   const [searchQuery, setSearchQuery] = useState('');
   const [activeBannerDot, setActiveBannerDot] = useState(0);
   const [unreadCount, setUnreadCount] = useState(0);
 
-  useEffect(() => {
-    NotificationService.getUnreadCount()
-      .then((c) => setUnreadCount(c))
-      .catch(() => setUnreadCount(0));
-  }, []);
+  useFocusEffect(
+    useCallback(() => {
+      refreshProducts();
+      NotificationService.getUnreadCount()
+        .then((c) => setUnreadCount(c))
+        .catch(() => setUnreadCount(0));
+    }, [refreshProducts])
+  );
 
   const filteredCategories = categories.filter((cat) =>
     cat.name.toLowerCase().includes(searchQuery.trim().toLowerCase())

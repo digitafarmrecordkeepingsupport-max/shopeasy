@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import {
   View,
   Text,
@@ -8,7 +8,7 @@ import {
   RefreshControl,
   ActivityIndicator,
 } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useRouter, useFocusEffect } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import Colors from '../../constants/colors';
@@ -44,6 +44,13 @@ export default function CustomerHomeScreen() {
   useEffect(() => {
     loadUnread();
   }, []);
+
+  useFocusEffect(
+    useCallback(() => {
+      refreshProducts();
+      loadUnread();
+    }, [refreshProducts])
+  );
 
   const handleRefresh = async () => {
     setIsRefreshing(true);

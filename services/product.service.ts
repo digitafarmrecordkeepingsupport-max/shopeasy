@@ -79,8 +79,12 @@ export const ProductService = {
   async getProducts(): Promise<Product[]> {
     // 1. Try Live Cloud API (Vercel + MongoDB Atlas)
     try {
-      const res = await fetch(`${API_BASE_URL}/products`, {
-        headers: { 'Accept': 'application/json' },
+      const res = await fetch(`${API_BASE_URL}/products?_t=${Date.now()}`, {
+        headers: {
+          'Accept': 'application/json',
+          'Cache-Control': 'no-cache',
+        },
+        cache: 'no-store',
       });
       if (res.ok) {
         const json = await res.json();
@@ -122,8 +126,12 @@ export const ProductService = {
    */
   async getAllProductsForAdmin(): Promise<Product[]> {
     try {
-      const res = await fetch(`${API_BASE_URL}/products`, {
-        headers: { 'Accept': 'application/json' },
+      const res = await fetch(`${API_BASE_URL}/products?_t=${Date.now()}`, {
+        headers: {
+          'Accept': 'application/json',
+          'Cache-Control': 'no-cache',
+        },
+        cache: 'no-store',
       });
       if (res.ok) {
         const json = await res.json();
@@ -157,25 +165,55 @@ export const ProductService = {
   },
 
   /**
+   * Check live product availability so deleted/archived products are detected immediately
+   */
+  async checkProductStatus(id: string): Promise<{ product: Product | null; isDeleted: boolean }> {
+    try {
+      const res = await fetch(`${API_BASE_URL}/products/${encodeURIComponent(id)}?_t=${Date.now()}`, {
+        headers: {
+          'Accept': 'application/json',
+          'Cache-Control': 'no-cache',
+        },
+        cache: 'no-store',
+      });
+
+      if (res.status === 404) {
+        const cached = await StorageService.getItem<Product[]>(StorageKeys.PRODUCTS, []);
+        if (cached && cached.length > 0) {
+          await StorageService.setItem(
+            StorageKeys.PRODUCTS,
+            cached.filter((p) => p.id !== id)
+          );
+        }
+        return { product: null, isDeleted: true };
+      }
+
+      if (res.ok) {
+        const json = await res.json();
+        if (json.deleted || !json.data) {
+          return { product: null, isDeleted: true };
+        }
+        const mapped = mapProduct(json.data);
+        if (!mapped.is_active) {
+          return { product: null, isDeleted: true };
+        }
+        return { product: mapped, isDeleted: false };
+      }
+    } catch (apiErr) {
+      console.log(`Live product ${id} check unreachable:`, apiErr);
+    }
+
+    const products = await this.initializeProducts();
+    const found = products.find((p) => p.id === id && p.is_active) || null;
+    return { product: found, isDeleted: !found };
+  },
+
+  /**
    * Get a single product by ID
    */
   async getProductById(id: string): Promise<Product | null> {
-    try {
-      const res = await fetch(`${API_BASE_URL}/products/${encodeURIComponent(id)}`, {
-        headers: { 'Accept': 'application/json' },
-      });
-      if (res.ok) {
-        const json = await res.json();
-        if (json.data) {
-          return mapProduct(json.data);
-        }
-      }
-    } catch (apiErr) {
-      console.log(`Live product ${id} lookup failed:`, apiErr);
-    }
-
-    const products = await this.getAllProductsForAdmin();
-    return products.find((p) => p.id === id) || null;
+    const { product } = await this.checkProductStatus(id);
+    return product;
   },
 
   /**
@@ -414,8 +452,12 @@ export const ProductService = {
   async getCategories(): Promise<Category[]> {
     // 1. Try Live Cloud API (Vercel + MongoDB Atlas)
     try {
-      const res = await fetch(`${API_BASE_URL}/categories`, {
-        headers: { 'Accept': 'application/json' },
+      const res = await fetch(`${API_BASE_URL}/categories?_t=${Date.now()}`, {
+        headers: {
+          'Accept': 'application/json',
+          'Cache-Control': 'no-cache',
+        },
+        cache: 'no-store',
       });
       if (res.ok) {
         const json = await res.json();

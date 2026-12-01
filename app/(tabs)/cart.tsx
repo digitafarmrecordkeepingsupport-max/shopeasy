@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useCallback } from 'react';
 import {
   View,
   Text,
@@ -7,12 +7,13 @@ import {
   TouchableOpacity,
   Alert,
 } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useRouter, useFocusEffect } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import Colors from '../../constants/colors';
 import CartItemCard from '../../components/cart/CartItemCard';
 import { useCart } from '../../context/CartContext';
+import { useProducts } from '../../context/ProductContext';
 import { formatNaira } from '../../utils/currency';
 import { BorderRadius, Shadows } from '../../constants/spacing';
 
@@ -28,6 +29,22 @@ export default function CartScreen() {
     removeFromCart,
     clearCart,
   } = useCart();
+  const { products, hasSyncedWithServer, refreshProducts } = useProducts();
+
+  useFocusEffect(
+    useCallback(() => {
+      refreshProducts();
+    }, [refreshProducts])
+  );
+
+  const activeProductIds = new Set(products.filter((p) => p.is_active).map((p) => p.id));
+  const deletedItems = hasSyncedWithServer
+    ? items.filter((item) => !activeProductIds.has(item.product.id))
+    : [];
+
+  const handleRemoveDeletedItems = () => {
+    deletedItems.forEach((item) => removeFromCart(item.id));
+  };
 
   const handleClearCart = () => {
     Alert.alert(
@@ -43,6 +60,17 @@ export default function CartScreen() {
   const handleCheckout = () => {
     if (items.length === 0) {
       Alert.alert('Empty Cart', 'Please add items to your cart before proceeding to checkout.');
+      return;
+    }
+    if (deletedItems.length > 0) {
+      Alert.alert(
+        'Product Has Been Deleted',
+        'One or more items in your cart were deleted by the store administrator. Please remove deleted items before checking out.',
+        [
+          { text: 'Cancel', style: 'cancel' },
+          { text: 'Remove Deleted Items', onPress: handleRemoveDeletedItems },
+        ]
+      );
       return;
     }
     router.push('/checkout');
@@ -97,17 +125,40 @@ export default function CartScreen() {
             contentContainerStyle={styles.scrollContent}
             showsVerticalScrollIndicator={false}
           >
+            {deletedItems.length > 0 && (
+              <View style={{ backgroundColor: '#FEF2F2', borderColor: '#FECACA', borderWidth: 1, borderRadius: 14, padding: 12, marginBottom: 14, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
+                <View style={{ flex: 1 }}>
+                  <Text style={{ fontSize: 12, fontWeight: '800', color: '#DC2626' }}>
+                    Product Has Been Deleted
+                  </Text>
+                  <Text style={{ fontSize: 11, color: '#991B1B', marginTop: 2 }}>
+                    {deletedItems.length} item(s) in your cart were deleted by the store and are no longer available.
+                  </Text>
+                </View>
+                <TouchableOpacity
+                  onPress={handleRemoveDeletedItems}
+                  style={{ backgroundColor: '#DC2626', paddingHorizontal: 10, paddingVertical: 6, borderRadius: 8 }}
+                >
+                  <Text style={{ color: '#FFFFFF', fontSize: 11, fontWeight: '700' }}>Remove</Text>
+                </TouchableOpacity>
+              </View>
+            )}
+
             {/* List of Cart Items */}
             <View style={styles.itemsList}>
-              {items.map((item) => (
-                <CartItemCard
-                  key={item.id}
-                  item={item}
-                  onIncrease={() => updateQuantity(item.id, 1)}
-                  onDecrease={() => updateQuantity(item.id, -1)}
-                  onRemove={() => removeFromCart(item.id)}
-                />
-              ))}
+              {items.map((item) => {
+                const isDeletedItem = hasSyncedWithServer && !activeProductIds.has(item.product.id);
+                return (
+                  <CartItemCard
+                    key={item.id}
+                    item={item}
+                    isDeleted={isDeletedItem}
+                    onIncrease={() => updateQuantity(item.id, 1)}
+                    onDecrease={() => updateQuantity(item.id, -1)}
+                    onRemove={() => removeFromCart(item.id)}
+                  />
+                );
+              })}
             </View>
 
             {/* Order Summary Card */}
