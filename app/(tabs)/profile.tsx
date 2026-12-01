@@ -134,8 +134,8 @@ export default function CustomerProfileScreen() {
 
             {/* User Info */}
             <View style={styles.userInfo}>
-              <Text style={styles.userName}>{user?.full_name || 'Customer'}</Text>
-              <Text style={styles.userEmail}>{user?.email || 'customer@shopeasy.ng'}</Text>
+              <Text style={styles.userName}>{user?.full_name || 'Guest Customer'}</Text>
+              <Text style={styles.userEmail}>{user?.email || 'Not signed in'}</Text>
               {user?.phone_number ? (
                 <Text style={styles.userPhone}>{user.phone_number}</Text>
               ) : null}

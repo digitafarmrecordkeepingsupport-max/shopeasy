@@ -45,25 +45,18 @@ export default function LoginScreen() {
     return Object.keys(errs).length === 0;
   };
 
-  const handleLogin = async (customEmail?: string) => {
-    const targetEmail = customEmail || email;
-    if (!customEmail && !validate()) return;
+  const handleLogin = async () => {
+    if (!validate()) return;
 
     setIsLoading(true);
     try {
-      const profile = await login(targetEmail, password || 'password123');
+      await login(email, password);
       router.replace('/(tabs)');
     } catch (e: any) {
       Alert.alert('Login Error', e.message || 'Unable to log in');
     } finally {
       setIsLoading(false);
     }
-  };
-
-  const handleDemoCustomer = () => {
-    setEmail('customer@shopeasy.ng');
-    setPassword('customer123');
-    handleLogin('customer@shopeasy.ng');
   };
 
   return (
@@ -174,17 +167,6 @@ export default function LoginScreen() {
                 }
               >
                 <Ionicons name="logo-facebook" size={20} color={Colors.facebookBlue} />
-              </TouchableOpacity>
-            </View>
-
-            {/* Quick Demo Access Pill */}
-            <View style={styles.demoSection}>
-              <TouchableOpacity
-                style={styles.demoPillCustomer}
-                onPress={handleDemoCustomer}
-              >
-                <Ionicons name="flash-outline" size={16} color={Colors.primary} />
-                <Text style={styles.demoPillTextCustomer}>Quick Demo Customer Sign-In</Text>
               </TouchableOpacity>
             </View>
 

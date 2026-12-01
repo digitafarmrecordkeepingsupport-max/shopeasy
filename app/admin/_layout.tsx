@@ -8,7 +8,7 @@ import Button from '../../components/common/Button';
 import Colors from '../../constants/colors';
 
 export default function AdminLayout() {
-  const { role, switchRole } = useAuth();
+  const { role } = useAuth();
   const router = useRouter();
 
   // Role Protection Guard: Block customer access to administrative functions
@@ -20,23 +20,13 @@ export default function AdminLayout() {
         </View>
         <Text style={styles.restrictedTitle}>Access Restricted</Text>
         <Text style={styles.restrictedMessage}>
-          Only the authorized store owner has permission to manage products, pricing, and orders.
-          Customers do not have access to administrative functions.
+          Only the authorized store owner has permission to manage products, pricing, and orders via the ShopEasy Admin Web Dashboard.
         </Text>
-
-        <Button
-          title="Switch to Store Owner Mode"
-          onPress={async () => {
-            await switchRole('admin');
-          }}
-          variant="primary"
-          style={{ width: '100%', marginBottom: 12 }}
-        />
 
         <Button
           title="Return to Customer Shop"
           onPress={() => router.replace('/(tabs)')}
-          variant="outline"
+          variant="primary"
           style={{ width: '100%' }}
         />
       </SafeAreaView>

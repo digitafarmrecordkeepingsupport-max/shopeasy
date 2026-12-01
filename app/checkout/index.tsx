@@ -155,6 +155,18 @@ export default function CheckoutScreen() {
   ];
 
   const handleStartCheckout = () => {
+    if (!user || !user.email) {
+      Alert.alert(
+        'Sign In Required',
+        'Please log in or create an account before placing your order.',
+        [
+          { text: 'Cancel', style: 'cancel' },
+          { text: 'Sign In', onPress: () => router.push('/(auth)/login') },
+        ]
+      );
+      return;
+    }
+
     if (items.length === 0) {
       Alert.alert('Empty Cart', 'Please add items to your cart before proceeding to checkout.');
       return;
@@ -194,10 +206,10 @@ export default function CheckoutScreen() {
       }));
 
       const newOrder = await placeOrder({
-        customer_id: user?.id || 'usr-customer-jane',
-        customer_name: recipientName.trim(),
-        customer_email: user?.email || 'customer@shopeasy.ng',
-        customer_phone: phoneNumber.trim(),
+        customer_id: user?.id || `usr-${Date.now().toString(36)}`,
+        customer_name: recipientName.trim() || user?.full_name || 'Customer',
+        customer_email: user?.email || '',
+        customer_phone: phoneNumber.trim() || user?.phone_number || '',
         items: orderItems,
         subtotal,
         delivery_fee: deliveryFee,
