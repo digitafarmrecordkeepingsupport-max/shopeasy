@@ -28,6 +28,10 @@ export const OrderProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const loadOrders = async () => {
     setIsLoading(true);
     try {
+      if (role !== 'admin' && !user?.id) {
+        setOrders([]);
+        return;
+      }
       // If admin, load all orders; if customer, load customer's orders
       const customerFilter = role === 'admin' ? undefined : user?.id;
       const data = await OrderService.getOrders(customerFilter);

@@ -103,11 +103,15 @@ export const OrderService = {
     // 1. Try Live Cloud API (Vercel + MongoDB Atlas)
     try {
       const url = customerId
-        ? `${API_BASE_URL}/orders?customerId=${encodeURIComponent(customerId)}`
-        : `${API_BASE_URL}/orders`;
+        ? `${API_BASE_URL}/orders?customerId=${encodeURIComponent(customerId)}&_t=${Date.now()}`
+        : `${API_BASE_URL}/orders?_t=${Date.now()}`;
 
       const res = await fetch(url, {
-        headers: { 'Accept': 'application/json' },
+        headers: {
+          'Accept': 'application/json',
+          'Cache-Control': 'no-cache',
+        },
+        cache: 'no-store',
       });
 
       if (res.ok) {

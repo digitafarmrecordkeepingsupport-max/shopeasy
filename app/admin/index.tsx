@@ -31,19 +31,12 @@ export default function AdminDashboardScreen() {
   const { products, refreshProducts } = useProducts();
 
   const [stats, setStats] = useState<AdminStats>({
-    total_products: 8,
-    total_orders: 2,
-    pending_orders: 1,
-    total_customers: 12,
-    total_sales: 98000,
-    monthly_revenue: [
-      { month: 'Jun', amount: 180000 },
-      { month: 'Jul', amount: 240000 },
-      { month: 'Aug', amount: 310000 },
-      { month: 'Sep', amount: 290000 },
-      { month: 'Oct', amount: 420000 },
-      { month: 'Nov', amount: 390000 },
-    ],
+    total_products: 0,
+    total_orders: 0,
+    pending_orders: 0,
+    total_customers: 0,
+    total_sales: 0,
+    monthly_revenue: [],
   });
 
   const [isRefreshing, setIsRefreshing] = useState(false);

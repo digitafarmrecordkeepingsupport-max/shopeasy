@@ -43,11 +43,36 @@ export default function CustomersPage() {
   const [adminEmail, setAdminEmail] = useState('qazeembasitoladimeji@gmsail.com');
 
   useEffect(() => {
-    checkAuthAndLoad();
+    let active = true;
+    let intervalId: ReturnType<typeof setInterval> | null = null;
+
+    const init = async () => {
+      await checkAuthAndLoad();
+      if (!active) return;
+
+      intervalId = setInterval(() => {
+        checkAuthAndLoad(true);
+      }, 10000);
+    };
+
+    init();
+
+    const handleVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        checkAuthAndLoad(true);
+      }
+    };
+    document.addEventListener('visibilitychange', handleVisibility);
+
+    return () => {
+      active = false;
+      if (intervalId) clearInterval(intervalId);
+      document.removeEventListener('visibilitychange', handleVisibility);
+    };
   }, [statusFilter, searchQuery]);
 
-  const checkAuthAndLoad = async () => {
-    setLoading(true);
+  const checkAuthAndLoad = async (silent = false) => {
+    if (!silent) setLoading(true);
     const admin = await AdminAuthService.getCurrentAdmin();
     if (!admin) {
       router.push('/admin-login');
@@ -60,8 +85,10 @@ export default function CustomersPage() {
     ]);
     setStats(statsRes);
     setCustomers(listRes);
-    setCurrentPage(1);
-    setLoading(false);
+    if (!silent) {
+      setCurrentPage(1);
+      setLoading(false);
+    }
   };
 
   const handleStatusChange = async (customerId: string, newStatus: AccountStatus, email?: string) => {
@@ -162,7 +189,7 @@ export default function CustomersPage() {
 
             <div className="flex items-center space-x-3 self-start sm:self-auto">
               <button
-                onClick={checkAuthAndLoad}
+                onClick={() => checkAuthAndLoad(false)}
                 disabled={loading}
                 className="px-4 py-2.5 rounded-2xl bg-white border border-[#EAE6F3] text-[#171428] hover:bg-[#FAF8FE] text-xs font-bold transition flex items-center space-x-2 shadow-sm"
               >

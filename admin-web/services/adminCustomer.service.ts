@@ -58,8 +58,18 @@ export const AdminCustomerService = {
   async getCustomers(statusFilter = 'all', searchQuery = ''): Promise<Customer[]> {
     try {
       const [custRes, orderRes] = await Promise.all([
-        fetch('/api/customers', { cache: 'no-store' }).then((r) => r.json()).catch(() => ({ data: [] })),
-        fetch('/api/orders', { cache: 'no-store' }).then((r) => r.json()).catch(() => ({ data: [] })),
+        fetch(`/api/customers?_t=${Date.now()}`, {
+          cache: 'no-store',
+          headers: { 'Cache-Control': 'no-cache' },
+        })
+          .then((r) => r.json())
+          .catch(() => ({ data: [] })),
+        fetch(`/api/orders?_t=${Date.now()}`, {
+          cache: 'no-store',
+          headers: { 'Cache-Control': 'no-cache' },
+        })
+          .then((r) => r.json())
+          .catch(() => ({ data: [] })),
       ]);
 
       const rawCusts: any[] = Array.isArray(custRes.data) ? custRes.data : [];
