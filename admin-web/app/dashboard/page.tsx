@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
@@ -12,6 +12,8 @@ import {
   Calendar,
   Sparkles,
   ShoppingBag,
+  RefreshCw,
+  Activity,
 } from 'lucide-react';
 import AdminSidebar from '../../components/AdminSidebar';
 import AdminHeader from '../../components/AdminHeader';
@@ -33,37 +35,66 @@ export default function DashboardPage() {
   const [topProducts, setTopProducts] = useState<Array<Product & { growth?: string }>>([]);
   const [chartPeriod, setChartPeriod] = useState<7 | 30 | 90>(7);
   const [dateRange, setDateRange] = useState('Last 7 Days');
+  const [lastUpdated, setLastUpdated] = useState<string>('');
+  const [isRefreshing, setIsRefreshing] = useState(false);
 
-  useEffect(() => {
-    checkAuthAndLoad();
+  const loadData = useCallback(async (period: 7 | 30 | 90, showSpinner = false) => {
+    if (showSpinner) setIsRefreshing(true);
+    try {
+      const payload = await AdminDashboardService.getRealtimeAnalytics(period);
+      if (payload) {
+        setStats(payload.stats);
+        setSalesData(payload.salesData);
+        setRecentOrders(payload.recentOrders);
+        setTopProducts(payload.topProducts);
+        setLastUpdated(new Date(payload.generatedAt).toLocaleTimeString('en-NG'));
+      }
+    } finally {
+      if (showSpinner) setIsRefreshing(false);
+    }
   }, []);
 
-  const checkAuthAndLoad = async () => {
-    const currentAdmin = await AdminAuthService.getCurrentAdmin();
-    if (!currentAdmin) {
-      router.push('/admin-login');
-      return;
-    }
-    setAdmin(currentAdmin);
-    loadData(7);
-  };
+  useEffect(() => {
+    let active = true;
+    let intervalId: ReturnType<typeof setInterval> | null = null;
 
-  const loadData = async (period: 7 | 30 | 90) => {
-    const [statsRes, chartRes, ordersRes, productsRes] = await Promise.all([
-      AdminDashboardService.getStats(),
-      AdminDashboardService.getSalesChart(period),
-      AdminDashboardService.getRecentOrders(),
-      AdminDashboardService.getTopSellingProducts(),
-    ]);
-    setStats(statsRes);
-    setSalesData(chartRes);
-    setRecentOrders(ordersRes);
-    setTopProducts(productsRes);
-  };
+    const init = async () => {
+      const currentAdmin = await AdminAuthService.getCurrentAdmin();
+      if (!currentAdmin) {
+        router.push('/admin-login');
+        return;
+      }
+      if (!active) return;
+      setAdmin(currentAdmin);
+      await loadData(chartPeriod, true);
+
+      // Real-time 10-second polling while dashboard is open
+      intervalId = setInterval(() => {
+        loadData(chartPeriod, false);
+      }, 10000);
+    };
+
+    init();
+
+    const handleVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        loadData(chartPeriod, false);
+      }
+    };
+    document.addEventListener('visibilitychange', handleVisibility);
+
+    return () => {
+      active = false;
+      if (intervalId) clearInterval(intervalId);
+      document.removeEventListener('visibilitychange', handleVisibility);
+    };
+  }, [chartPeriod, loadData, router]);
 
   const handlePeriodChange = (p: 7 | 30 | 90) => {
     setChartPeriod(p);
-    loadData(p);
+    if (p === 7) setDateRange('Last 7 Days');
+    else if (p === 30) setDateRange('Last 30 Days');
+    else setDateRange('Last 90 Days');
   };
 
   return (
@@ -81,29 +112,46 @@ export default function DashboardPage() {
                 <span>Welcome back, {admin?.full_name ? admin.full_name.split(' ')[0] : 'Admin'}!</span>
                 <span className="text-2xl">👋</span>
               </h1>
-              <p className="text-sm text-[#77738A] mt-1 font-medium">
-                Live dashboard connected to MongoDB Atlas & Cloudinary.
-              </p>
+              <div className="flex flex-wrap items-center gap-2.5 mt-1.5">
+                <span className="inline-flex items-center space-x-1.5 px-2.5 py-0.5 rounded-full bg-[#DCFCE7] text-[#15803D] text-[11px] font-bold">
+                  <span className="w-2 h-2 rounded-full bg-[#16A34A] animate-pulse" />
+                  <span>LIVE REAL-TIME SYNC</span>
+                </span>
+                <p className="text-xs text-[#77738A] font-medium">
+                  Connected to MongoDB Atlas &bull; {lastUpdated ? `Updated ${lastUpdated}` : 'Syncing...'}
+                </p>
+              </div>
             </div>
 
-            {/* Date Range Selector Pill */}
-            <div className="flex items-center bg-white px-4 py-2.5 rounded-2xl border border-[#EAE6F3] shadow-sm space-x-2 text-xs font-bold text-[#171428]">
-              <Calendar size={15} className="text-[#6515D5]" />
-              <select
-                value={dateRange}
-                onChange={(e) => {
-                  const val = e.target.value;
-                  setDateRange(val);
-                  if (val === 'Last 7 Days') handlePeriodChange(7);
-                  else if (val === 'Last 30 Days') handlePeriodChange(30);
-                  else if (val === 'Last 90 Days') handlePeriodChange(90);
-                }}
-                className="bg-transparent border-none focus:outline-none cursor-pointer"
+            <div className="flex items-center space-x-3">
+              <button
+                onClick={() => loadData(chartPeriod, true)}
+                disabled={isRefreshing}
+                className="flex items-center space-x-1.5 bg-white px-3.5 py-2.5 rounded-2xl border border-[#EAE6F3] shadow-sm text-xs font-bold text-[#171428] hover:bg-[#FAF8FE] transition"
               >
-                <option value="Last 7 Days">Last 7 Days</option>
-                <option value="Last 30 Days">Last 30 Days</option>
-                <option value="Last 90 Days">Last 90 Days</option>
-              </select>
+                <RefreshCw size={14} className={isRefreshing ? 'animate-spin text-[#6515D5]' : 'text-[#6515D5]'} />
+                <span>Refresh</span>
+              </button>
+
+              {/* Date Range Selector Pill */}
+              <div className="flex items-center bg-white px-4 py-2.5 rounded-2xl border border-[#EAE6F3] shadow-sm space-x-2 text-xs font-bold text-[#171428]">
+                <Calendar size={15} className="text-[#6515D5]" />
+                <select
+                  value={dateRange}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    setDateRange(val);
+                    if (val === 'Last 7 Days') handlePeriodChange(7);
+                    else if (val === 'Last 30 Days') handlePeriodChange(30);
+                    else if (val === 'Last 90 Days') handlePeriodChange(90);
+                  }}
+                  className="bg-transparent border-none focus:outline-none cursor-pointer"
+                >
+                  <option value="Last 7 Days">Last 7 Days</option>
+                  <option value="Last 30 Days">Last 30 Days</option>
+                  <option value="Last 90 Days">Last 90 Days</option>
+                </select>
+              </div>
             </div>
           </div>
 
@@ -112,7 +160,7 @@ export default function DashboardPage() {
             <MetricCard
               title="Total Products"
               value={stats ? stats.total_products.toLocaleString() : '0'}
-              trend={stats?.products_growth || 'Active'}
+              trend={stats?.products_growth || '0 Active'}
               variant="purple"
               icon={<ShoppingBag size={24} />}
             />
@@ -120,7 +168,7 @@ export default function DashboardPage() {
             <MetricCard
               title="Total Orders"
               value={stats ? stats.total_orders.toLocaleString() : '0'}
-              trend={stats?.orders_growth || 'Total'}
+              trend={stats?.orders_growth || '0 Orders'}
               variant="blue"
               icon={<ShoppingCart size={24} />}
             />
@@ -128,7 +176,7 @@ export default function DashboardPage() {
             <MetricCard
               title="Total Customers"
               value={stats ? stats.total_customers.toLocaleString() : '0'}
-              trend={stats?.customers_growth || 'Registered'}
+              trend={stats?.customers_growth || '0 Registered'}
               variant="green"
               icon={<Users size={24} />}
             />
@@ -136,7 +184,7 @@ export default function DashboardPage() {
             <MetricCard
               title="Total Sales"
               value={formatNaira(stats?.total_sales ?? 0)}
-              trend={stats?.sales_growth || 'Live'}
+              trend={stats?.sales_growth || 'No Sales Yet'}
               variant="orange"
               icon={<Coins size={24} />}
             />
@@ -207,15 +255,18 @@ export default function DashboardPage() {
               {/* Status Banner */}
               <div className="bg-gradient-to-tr from-[#6515D5] to-[#8B5CF6] rounded-2xl p-6 text-white shadow-lg shadow-purple-600/20 relative overflow-hidden">
                 <div className="relative z-10 max-w-xs">
-                  <h4 className="text-lg font-black tracking-tight">Database Connected</h4>
+                  <div className="flex items-center space-x-2">
+                    <Activity size={18} className="text-[#FFB21A]" />
+                    <h4 className="text-lg font-black tracking-tight">Real-Time Store Pulse</h4>
+                  </div>
                   <p className="text-xs text-purple-100/90 mt-1 mb-4 leading-relaxed">
-                    MongoDB Atlas & Cloudinary are connected with real-time sync to the Expo mobile app.
+                    Every mobile signup, cart checkout, and product edit automatically updates your live analytics every 10s.
                   </p>
                   <Link
-                    href="/products"
+                    href="/analytics"
                     className="inline-block py-2.5 px-4 rounded-xl bg-[#FFB21A] hover:bg-[#E69E10] text-[#171428] text-xs font-bold shadow-md transition"
                   >
-                    Manage Products →
+                    Open Live Analytics →
                   </Link>
                 </div>
 
@@ -231,7 +282,7 @@ export default function DashboardPage() {
             <div className="lg:col-span-8">
               <RecentOrdersTable
                 orders={recentOrders}
-                onViewOrder={(o) => router.push('/orders')}
+                onViewOrder={() => router.push('/orders')}
               />
             </div>
 

@@ -18,12 +18,20 @@ export default function SalesOverviewChart({
 }: SalesOverviewChartProps) {
   const [hoverIndex, setHoverIndex] = useState<number | null>(null);
 
-  const maxY = 1000000; // 1M ceiling
+  const rawMax = Math.max(...data.map((d) => d.amount), 0);
+  // Scale Y-axis cleanly to actual store sales (minimum 100k ceiling when empty)
+  const maxY = rawMax > 0 ? Math.ceil((rawMax * 1.25) / 10000) * 10000 : 100000;
+  const formatTick = (val: number) => {
+    if (val === 0) return '0';
+    if (val >= 1000000) return `${(val / 1000000).toFixed(1).replace(/\.0$/, '')}M`;
+    if (val >= 1000) return `${Math.round(val / 1000)}k`;
+    return `${val}`;
+  };
   const yTicks = [
-    { label: '1M', value: 1000000 },
-    { label: '750k', value: 750000 },
-    { label: '500k', value: 500000 },
-    { label: '250k', value: 250000 },
+    { label: formatTick(maxY), value: maxY },
+    { label: formatTick(maxY * 0.75), value: maxY * 0.75 },
+    { label: formatTick(maxY * 0.5), value: maxY * 0.5 },
+    { label: formatTick(maxY * 0.25), value: maxY * 0.25 },
     { label: '0', value: 0 },
   ];
 
