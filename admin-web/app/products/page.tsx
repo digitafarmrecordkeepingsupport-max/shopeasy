@@ -135,7 +135,7 @@ export default function ProductsPage() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!formData.image_url.trim()) {
-      setUploadError('Please upload a product image or provide an image URL.');
+      setUploadError('Please upload a product image before publishing.');
       return;
     }
 
@@ -516,10 +516,10 @@ export default function ProductsPage() {
                         <Upload size={20} className={uploadingImage ? 'animate-bounce' : ''} />
                       </div>
                       <span className="text-xs font-bold text-[#171428]">
-                        {uploadingImage ? 'Uploading image to Cloudinary...' : 'Click to upload product image or drag & drop'}
+                        {uploadingImage ? 'Uploading image...' : 'Click to upload product image or drag & drop'}
                       </span>
                       <span className="text-[11px] text-[#77738A] mt-0.5">
-                        PNG, JPG, WEBP up to 10MB — auto-generates Product Image URL
+                        PNG, JPG, WEBP up to 10MB
                       </span>
                       <input
                         type="file"
@@ -538,20 +538,6 @@ export default function ProductsPage() {
                     <span>{uploadError}</span>
                   </div>
                 )}
-
-                <div className="mt-2.5">
-                  <label className="block text-[11px] font-bold text-[#77738A] mb-1">
-                    Product Image URL (auto-filled after upload, or paste URL)
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    value={formData.image_url}
-                    onChange={(e) => setFormData({ ...formData, image_url: e.target.value })}
-                    placeholder="https://res.cloudinary.com/... or paste image URL"
-                    className="w-full px-4 py-2 bg-[#F7F5FC] border border-[#EAE6F3] rounded-xl text-xs text-[#171428]"
-                  />
-                </div>
               </div>
 
               <div className="flex items-center space-x-6 pt-2">

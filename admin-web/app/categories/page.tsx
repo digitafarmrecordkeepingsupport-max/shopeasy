@@ -595,7 +595,7 @@ export default function CategoriesPage() {
                 <label className="block text-xs font-bold text-[#171428] uppercase mb-1">
                   Category Image
                 </label>
-                <div className="flex items-center space-x-3 mb-2">
+                <div className="flex items-center space-x-3">
                   {formData.image_url && (
                     <img
                       src={formData.image_url}
@@ -605,7 +605,7 @@ export default function CategoriesPage() {
                   )}
                   <label className="cursor-pointer inline-flex items-center space-x-2 px-3.5 py-2 rounded-xl bg-[#FAF8FE] border border-[#D8CEF2] hover:border-[#6515D5] text-xs font-bold text-[#6515D5] transition">
                     <UploadCloud size={15} />
-                    <span>{uploadingImage ? 'Uploading...' : 'Upload Image'}</span>
+                    <span>{uploadingImage ? 'Uploading...' : formData.image_url ? 'Change Image' : 'Upload Image'}</span>
                     <input
                       type="file"
                       accept="image/*"
@@ -614,17 +614,19 @@ export default function CategoriesPage() {
                       className="hidden"
                     />
                   </label>
+                  {formData.image_url && (
+                    <button
+                      type="button"
+                      onClick={() => setFormData({ ...formData, image_url: '' })}
+                      className="px-3 py-1.5 rounded-xl border border-[#EAE6F3] text-xs font-bold text-red-500 hover:bg-red-50 transition"
+                    >
+                      Remove
+                    </button>
+                  )}
                 </div>
                 {uploadError && (
-                  <p className="text-xs font-semibold text-red-600 mb-1.5">{uploadError}</p>
+                  <p className="text-xs font-semibold text-red-600 mt-1.5">{uploadError}</p>
                 )}
-                <input
-                  type="text"
-                  placeholder="https://... (auto-filled after upload or paste URL)"
-                  value={formData.image_url}
-                  onChange={(e) => setFormData({ ...formData, image_url: e.target.value })}
-                  className="w-full px-4 py-2 rounded-xl border border-[#EAE6F3] text-xs text-[#171428] focus:outline-none focus:border-[#6515D5]"
-                />
               </div>
 
               <div className="flex items-center justify-between pt-2">
