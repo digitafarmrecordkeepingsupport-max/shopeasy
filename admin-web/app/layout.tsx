@@ -1,6 +1,9 @@
 import type { Metadata } from 'next';
 import './globals.css';
 
+export const dynamic = 'force-dynamic';
+export const revalidate = 0;
+
 export const metadata: Metadata = {
   title: 'ShopEasy — Store Owner Admin Portal',
   description: 'Enterprise single-vendor e-commerce management dashboard for ShopEasy.',
